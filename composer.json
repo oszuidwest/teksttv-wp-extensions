@@ -43,18 +43,22 @@
             "dealerdirect/phpcodesniffer-composer-installer": true,
             "phpstan/extension-installer": true
         },
+        "platform": {
+            "php": "8.4.1"
+        },
         "sort-packages": true
     },
     "scripts": {
-        "analyse": "phpstan analyse --memory-limit=1G",
-        "check": "phpcs",
         "contract": "php tests/contract.php",
+        "lint": "phpcs",
+        "lint:fix": "phpcbf",
         "quality": [
-            "@check",
-            "@analyse",
+            "@lint",
+            "@stan",
             "@test"
         ],
         "security": "composer audit --locked --no-interaction",
+        "stan": "phpstan analyse --memory-limit=1G",
         "test": "phpunit"
     }
 }
