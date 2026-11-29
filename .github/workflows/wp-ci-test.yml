@@ -1,0 +1,57 @@
+---
+name: WP CI template test
+
+"on":
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  wp-ci:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/wp-ci-pinned.yml
+    with:
+      plugin-check-exclude-files: |
+        scripts/check-coverage.php
+      plugin-check-exclude-directories: |
+        .phpstan-cache
+        stubs
+        tests
+        upstream
+        vendor
+
+  manual-check:
+    name: Template Plugin Check with dependency
+    runs-on: ubuntu-latest
+    env:
+      WP_ENV_PHP_VERSION: "8.4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: oszuidwest/teksttv-wp-plugin
+          path: upstream/teksttv
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+      - run: composer install --working-dir=upstream/teksttv --no-dev --no-progress --prefer-dist --no-interaction
+      - run: |
+          echo '{ "core": null, "port": 8880, "testsPort": 8881, "mappings": { "wp-content/plugins/teksttv-wp-extensions": ".", "wp-content/plugins/teksttv": "./upstream/teksttv" } }' > .wp-env.json
+          npm -g --no-fund i @wordpress/env
+          wp-env start --update
+          wp-env run cli wp plugin install plugin-check --activate
+          wp-env run cli wp plugin activate teksttv
+          wp-env run cli wp plugin activate teksttv-wp-extensions
+          wp-env run cli wp plugin check teksttv-wp-extensions --format=json \
+            --exclude-checks=late_escaping,plugin_review_phpcs,file_type,plugin_readme,plugin_updater \
+            --exclude-files=scripts/check-coverage.php,.wp-env.json \
+            --exclude-directories=.phpstan-cache,stubs,tests,upstream,vendor \
+            --require=./wp-content/plugins/plugin-check/cli.php
