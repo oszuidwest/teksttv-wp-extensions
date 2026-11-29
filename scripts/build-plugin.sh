@@ -32,6 +32,7 @@ mkdir -p "$STAGING_DIR"
 runtime_paths=(
 	"$MAIN_FILE"
 	"README.md"
+	"LICENSE"
 	"src"
 )
 

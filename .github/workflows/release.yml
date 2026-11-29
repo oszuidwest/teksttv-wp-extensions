@@ -234,6 +234,7 @@ jobs:
           zipinfo -1 "$ZIP" > /tmp/package-files.txt
           grep -qx 'teksttv-wp-extensions/teksttv-wp-extensions.php' /tmp/package-files.txt
           grep -qx 'teksttv-wp-extensions/README.md' /tmp/package-files.txt
+          grep -qx 'teksttv-wp-extensions/LICENSE' /tmp/package-files.txt
           grep -q '^teksttv-wp-extensions/src/' /tmp/package-files.txt
           if grep -Eq '/(tests|stubs|vendor|upstream|\.github|scripts)/|/(composer|phpcs|phpstan|phpunit)' /tmp/package-files.txt; then
             echo "::error::Development files found in the release package."
