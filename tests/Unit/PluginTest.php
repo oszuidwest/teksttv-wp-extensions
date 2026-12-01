@@ -7,8 +7,8 @@ namespace ZuidWest\TekstTVExtensions\Tests\Unit;
 use Brain\Monkey;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
-use TekstTV\BlockRegistry;
 use ZuidWest\TekstTVExtensions\Plugin;
 
 final class PluginTest extends TestCase
@@ -17,7 +17,6 @@ final class PluginTest extends TestCase
     {
         parent::setUp();
         Monkey\setUp();
-        BlockRegistry::$types = [];
     }
 
     protected function tearDown(): void
@@ -29,25 +28,22 @@ final class PluginTest extends TestCase
     public function test_init_registers_hooks_at_the_expected_priorities(): void
     {
         Actions\expectAdded('init')
-            ->with([Plugin::class, 'register_ticker_blocks'], 10)
-            ->once();
+            ->once()
+            ->with([Plugin::class, 'register_ticker_blocks'], 10);
         Actions\expectAdded('admin_notices')
-            ->with([Plugin::class, 'render_dependency_notice'])
-            ->once();
+            ->once()
+            ->with([Plugin::class, 'render_dependency_notice']);
 
         Plugin::init();
         $this->addToAssertionCount(2);
     }
 
-    public function test_registers_ticker_blocks_when_dependencies_are_available(): void
-    {
-        Plugin::register_ticker_blocks();
-
-        $this->assertCount(4, BlockRegistry::$types);
-    }
-
+    // The bootstrap loads both dependency stubs; the namespaced class_exists stub hides them and outlives the test, hence the separate process.
+    #[RunInSeparateProcess]
     public function test_dependency_notice_is_hidden_from_unauthorised_users(): void
     {
+        Functions\when('ZuidWest\\TekstTVExtensions\\class_exists')->justReturn(false);
+        Functions\when('esc_html')->returnArg();
         Functions\expect('current_user_can')
             ->once()
             ->with('activate_plugins')

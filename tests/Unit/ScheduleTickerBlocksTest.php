@@ -9,6 +9,7 @@ use Brain\Monkey\Actions;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use TekstTV\BlockRegistry;
+use ZuidWest\TekstTVExtensions\Plugin;
 use ZuidWest\TekstTVExtensions\Schedule;
 use ZuidWest\TekstTVExtensions\ScheduleTickerBlocks;
 
@@ -29,8 +30,7 @@ final class ScheduleTickerBlocksTest extends TestCase
 
     public function test_registers_four_ticker_types_with_expected_labels(): void
     {
-        $blocks = new ScheduleTickerBlocks(fn (): Schedule => $this->empty_schedule());
-        $blocks->register();
+        Plugin::register_ticker_blocks();
 
         $this->assertSame(
             [
@@ -54,15 +54,15 @@ final class ScheduleTickerBlocksTest extends TestCase
             next: $this->broadcast('Lunchtime Radio')
         );
 
-        $blocks = new ScheduleTickerBlocks(static fn (): Schedule => $schedule);
+        (new ScheduleTickerBlocks(static fn (): Schedule => $schedule))->register();
 
         $this->assertSame(
             [['message' => 'Nu op FM: Morning Show']],
-            $blocks->build_current_fm([], 'tv1')
+            $this->build_registered('streekomroep_ticker_current_fm')
         );
         $this->assertSame(
             [['message' => 'Straks op FM: Lunchtime Radio']],
-            $blocks->build_next_fm([], 'tv1')
+            $this->build_registered('streekomroep_ticker_next_fm')
         );
     }
 
@@ -77,15 +77,15 @@ final class ScheduleTickerBlocksTest extends TestCase
             ]
         );
 
-        $blocks = new ScheduleTickerBlocks(static fn (): Schedule => $schedule);
+        (new ScheduleTickerBlocks(static fn (): Schedule => $schedule))->register();
 
         $this->assertSame(
             [['message' => 'Vandaag op TV: News'], ['message' => 'Vandaag op TV: Sports']],
-            $blocks->build_today_tv([], 'tv1')
+            $this->build_registered('streekomroep_ticker_today_tv')
         );
         $this->assertSame(
             [['message' => 'Morgen op TV: Documentary']],
-            $blocks->build_tomorrow_tv([], 'tv1')
+            $this->build_registered('streekomroep_ticker_tomorrow_tv')
         );
     }
 
@@ -100,6 +100,8 @@ final class ScheduleTickerBlocksTest extends TestCase
 
         $blocks->build_current_fm([], 'tv1');
         $blocks->build_next_fm([], 'tv1');
+        $blocks->build_today_tv([], 'tv1');
+        $blocks->build_tomorrow_tv([], 'tv1');
 
         $this->assertSame(1, $calls);
     }
@@ -167,16 +169,28 @@ final class ScheduleTickerBlocksTest extends TestCase
 
     public function test_ignores_malformed_television_schedule_data(): void
     {
+        Actions\expectDone('teksttv_wp_extensions_schedule_error')->never();
         $schedule = $this->schedule(
             today: 'invalid',
             tomorrow: (object) [
-                'television' => [null, (object) ['name' => []]],
+                'television' => [
+                    null,
+                    'News',
+                    ['name' => 'Array entry'],
+                    (object) ['name' => []],
+                    (object) ['name' => 'Documentary'],
+                ],
             ]
         );
         $blocks = new ScheduleTickerBlocks(static fn (): Schedule => $schedule);
 
         $this->assertSame([], $blocks->build_today_tv([], 'tv1'));
-        $this->assertSame([], $blocks->build_tomorrow_tv([], 'tv1'));
+        $this->assertSame([['message' => 'Morgen op TV: Documentary']], $blocks->build_tomorrow_tv([], 'tv1'));
+    }
+
+    private function build_registered(string $slug): array
+    {
+        return (BlockRegistry::$types[$slug]['build'])([], 'tv1');
     }
 
     private function empty_schedule(): Schedule
