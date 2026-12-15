@@ -7,7 +7,7 @@
  * Author: ZuidWest
  * Author URI: https://www.zuidwesttv.nl/
  * License: GPL-2.0-or-later
- * Requires at least: 7.0
+ * Requires at least: 7.2
  * Requires PHP: 8.4
  * Requires Plugins: teksttv
  * Update URI: https://github.com/oszuidwest/teksttv-wp-extensions
