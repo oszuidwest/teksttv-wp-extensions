@@ -189,38 +189,12 @@ final class ScheduleTickerBlocksTest extends TestCase
         mixed $today = null,
         mixed $tomorrow = null
     ): Schedule {
-        $today ??= (object) ['television' => []];
-        $tomorrow ??= (object) ['television' => []];
-
-        return new class ($current, $next, $today, $tomorrow) implements Schedule {
-            public function __construct(
-                private mixed $current,
-                private mixed $next,
-                private mixed $today,
-                private mixed $tomorrow
-            ) {
-            }
-
-            public function get_current_radio_broadcast(): mixed
-            {
-                return $this->current;
-            }
-
-            public function get_next_radio_broadcast(): mixed
-            {
-                return $this->next;
-            }
-
-            public function get_today(): mixed
-            {
-                return $this->today;
-            }
-
-            public function get_tomorrow(): mixed
-            {
-                return $this->tomorrow;
-            }
-        };
+        return $this->createConfiguredStub(Schedule::class, [
+            'get_current_radio_broadcast' => $current,
+            'get_next_radio_broadcast' => $next,
+            'get_today' => $today ?? (object) ['television' => []],
+            'get_tomorrow' => $tomorrow ?? (object) ['television' => []],
+        ]);
     }
 
     private function broadcast(string $name): object
