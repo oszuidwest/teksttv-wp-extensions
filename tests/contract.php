@@ -43,6 +43,18 @@ if (!function_exists('wp_parse_args')) {
     }
 }
 
+if (!function_exists('sanitize_text_field')) {
+    /**
+     * Minimal sanitizer stub for the contract process.
+     *
+     * @param mixed $value Submitted value.
+     */
+    function sanitize_text_field(mixed $value): string
+    {
+        return trim((string) $value);
+    }
+}
+
 if (!function_exists('do_action')) {
     /**
      * Minimal action stub for the contract process.

@@ -9,7 +9,7 @@ It adds four ticker types:
 - **Vandaag op TV:** one message for each of today's television programmes.
 - **Morgen op TV:** one message for each of tomorrow's television programmes.
 
-Messages use fixed Dutch text. TekstTV provides the shared date and weekday settings.
+Leave **Voorvoegsel** empty to use the type's default prefix, such as `Nu op FM:`. To customize a row, enter the full prefix with any punctuation you want displayed, for example `Nu op Radio Rucphen:`. TekstTV provides the shared date and weekday settings.
 
 ## Requirements
 

@@ -6,6 +6,7 @@ namespace ZuidWest\TekstTVExtensions\Tests\Unit;
 
 use Brain\Monkey;
 use Brain\Monkey\Actions;
+use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use TekstTV\BlockRegistry;
@@ -92,16 +93,16 @@ final class ScheduleTickerBlocksTest extends TestCase
     public function test_reuses_one_schedule_for_all_ticker_types(): void
     {
         $calls = 0;
-        $schedule = $this->empty_schedule();
+        $schedule = $this->schedule();
         $blocks = new ScheduleTickerBlocks(static function () use (&$calls, $schedule): Schedule {
             ++$calls;
             return $schedule;
         });
 
-        $blocks->build_current_fm([], 'tv1');
-        $blocks->build_next_fm([], 'tv1');
-        $blocks->build_today_tv([], 'tv1');
-        $blocks->build_tomorrow_tv([], 'tv1');
+        $blocks->build_current_fm('X:');
+        $blocks->build_next_fm('X:');
+        $blocks->build_today_tv('X:');
+        $blocks->build_tomorrow_tv('X:');
 
         $this->assertSame(1, $calls);
     }
@@ -117,54 +118,43 @@ final class ScheduleTickerBlocksTest extends TestCase
             throw new RuntimeException('Schedule unavailable');
         });
 
-        $this->assertSame([], $blocks->build_current_fm([], 'tv1'));
-        $this->assertSame([], $blocks->build_next_fm([], 'tv1'));
+        $this->assertSame([], $blocks->build_current_fm('X:'));
+        $this->assertSame([], $blocks->build_next_fm('X:'));
         $this->assertSame(1, $calls);
     }
 
-    public function test_registry_save_and_render_callbacks_follow_the_upstream_contract(): void
+    public function test_saved_prefix_replaces_the_default_prefix(): void
     {
-        $blocks = new ScheduleTickerBlocks(fn (): Schedule => $this->empty_schedule());
-        $blocks->register();
+        Functions\when('sanitize_text_field')->alias(static fn (string $value): string => trim(strip_tags($value)));
+        Functions\stubEscapeFunctions();
+        $schedule = $this->schedule(current: $this->broadcast('Morning Show'));
+        (new ScheduleTickerBlocks(static fn (): Schedule => $schedule))->register();
         $type = BlockRegistry::$types['streekomroep_ticker_current_fm'];
 
-        $this->assertSame([], ($type['save'])(['ignored' => 'value']));
+        $this->assertSame([], ($type['save'])(['prefix' => ' ']));
+        $data = ($type['save'])(['prefix' => ' <b>Nu op Radio Rucphen:</b> ']);
+        $this->assertSame([['message' => 'Nu op Radio Rucphen: Morning Show']], ($type['build'])($data, 'tv1'));
 
         ob_start();
-        ($type['render'])(0, [], 'teksttv_ticker');
-        $this->assertSame('', ob_get_clean());
+        ($type['render'])(3, $data, 'teksttv_ticker');
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('name="teksttv_ticker[3][prefix]"', $html);
+        $this->assertStringContainsString('value="Nu op Radio Rucphen:"', $html);
+        $this->assertStringContainsString('placeholder="Nu op FM:"', $html);
     }
 
     public function test_reports_schedule_errors_and_returns_no_messages(): void
     {
-        $schedule = new class () implements Schedule {
-            public function get_current_radio_broadcast(): never
-            {
-                throw new RuntimeException('Current programme unavailable');
-            }
-
-            public function get_next_radio_broadcast(): null
-            {
-                return null;
-            }
-
-            public function get_today(): object
-            {
-                return (object) ['television' => []];
-            }
-
-            public function get_tomorrow(): object
-            {
-                return (object) ['television' => []];
-            }
-        };
+        $schedule = $this->createStub(Schedule::class);
+        $schedule->method('get_current_radio_broadcast')
+            ->willThrowException(new RuntimeException('Current programme unavailable'));
         Actions\expectDone('teksttv_wp_extensions_schedule_error')
             ->once()
             ->with(\Mockery::type(RuntimeException::class));
 
         $blocks = new ScheduleTickerBlocks(static fn (): Schedule => $schedule);
 
-        $this->assertSame([], $blocks->build_current_fm([], 'tv1'));
+        $this->assertSame([], $blocks->build_current_fm('X:'));
     }
 
     public function test_ignores_malformed_television_schedule_data(): void
@@ -184,18 +174,13 @@ final class ScheduleTickerBlocksTest extends TestCase
         );
         $blocks = new ScheduleTickerBlocks(static fn (): Schedule => $schedule);
 
-        $this->assertSame([], $blocks->build_today_tv([], 'tv1'));
-        $this->assertSame([['message' => 'Morgen op TV: Documentary']], $blocks->build_tomorrow_tv([], 'tv1'));
+        $this->assertSame([], $blocks->build_today_tv('X:'));
+        $this->assertSame([['message' => 'X: Documentary']], $blocks->build_tomorrow_tv('X:'));
     }
 
     private function build_registered(string $slug): array
     {
         return (BlockRegistry::$types[$slug]['build'])([], 'tv1');
-    }
-
-    private function empty_schedule(): Schedule
-    {
-        return $this->schedule();
     }
 
     private function schedule(
@@ -204,38 +189,12 @@ final class ScheduleTickerBlocksTest extends TestCase
         mixed $today = null,
         mixed $tomorrow = null
     ): Schedule {
-        $today ??= (object) ['television' => []];
-        $tomorrow ??= (object) ['television' => []];
-
-        return new class ($current, $next, $today, $tomorrow) implements Schedule {
-            public function __construct(
-                private mixed $current,
-                private mixed $next,
-                private mixed $today,
-                private mixed $tomorrow
-            ) {
-            }
-
-            public function get_current_radio_broadcast(): mixed
-            {
-                return $this->current;
-            }
-
-            public function get_next_radio_broadcast(): mixed
-            {
-                return $this->next;
-            }
-
-            public function get_today(): mixed
-            {
-                return $this->today;
-            }
-
-            public function get_tomorrow(): mixed
-            {
-                return $this->tomorrow;
-            }
-        };
+        return $this->createConfiguredStub(Schedule::class, [
+            'get_current_radio_broadcast' => $current,
+            'get_next_radio_broadcast' => $next,
+            'get_today' => $today ?? (object) ['television' => []],
+            'get_tomorrow' => $tomorrow ?? (object) ['television' => []],
+        ]);
     }
 
     private function broadcast(string $name): object
