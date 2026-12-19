@@ -93,7 +93,7 @@ final class ScheduleTickerBlocksTest extends TestCase
     public function test_reuses_one_schedule_for_all_ticker_types(): void
     {
         $calls = 0;
-        $schedule = $this->empty_schedule();
+        $schedule = $this->schedule();
         $blocks = new ScheduleTickerBlocks(static function () use (&$calls, $schedule): Schedule {
             ++$calls;
             return $schedule;
@@ -181,11 +181,6 @@ final class ScheduleTickerBlocksTest extends TestCase
     private function build_registered(string $slug): array
     {
         return (BlockRegistry::$types[$slug]['build'])([], 'tv1');
-    }
-
-    private function empty_schedule(): Schedule
-    {
-        return $this->schedule();
     }
 
     private function schedule(
