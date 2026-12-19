@@ -125,14 +125,14 @@ final class ScheduleTickerBlocksTest extends TestCase
 
     public function test_saved_prefix_replaces_the_default_prefix(): void
     {
-        Functions\when('sanitize_text_field')->alias('trim');
+        Functions\when('sanitize_text_field')->alias(static fn (string $value): string => trim(strip_tags($value)));
         Functions\stubEscapeFunctions();
         $schedule = $this->schedule(current: $this->broadcast('Morning Show'));
         (new ScheduleTickerBlocks(static fn (): Schedule => $schedule))->register();
         $type = BlockRegistry::$types['streekomroep_ticker_current_fm'];
 
         $this->assertSame([], ($type['save'])(['prefix' => ' ']));
-        $data = ($type['save'])(['prefix' => ' Nu op Radio Rucphen: ']);
+        $data = ($type['save'])(['prefix' => ' <b>Nu op Radio Rucphen:</b> ']);
         $this->assertSame([['message' => 'Nu op Radio Rucphen: Morning Show']], ($type['build'])($data, 'tv1'));
 
         ob_start();
@@ -145,27 +145,9 @@ final class ScheduleTickerBlocksTest extends TestCase
 
     public function test_reports_schedule_errors_and_returns_no_messages(): void
     {
-        $schedule = new class () implements Schedule {
-            public function get_current_radio_broadcast(): never
-            {
-                throw new RuntimeException('Current programme unavailable');
-            }
-
-            public function get_next_radio_broadcast(): null
-            {
-                return null;
-            }
-
-            public function get_today(): object
-            {
-                return (object) ['television' => []];
-            }
-
-            public function get_tomorrow(): object
-            {
-                return (object) ['television' => []];
-            }
-        };
+        $schedule = $this->createStub(Schedule::class);
+        $schedule->method('get_current_radio_broadcast')
+            ->willThrowException(new RuntimeException('Current programme unavailable'));
         Actions\expectDone('teksttv_wp_extensions_schedule_error')
             ->once()
             ->with(\Mockery::type(RuntimeException::class));
