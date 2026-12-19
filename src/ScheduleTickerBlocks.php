@@ -87,15 +87,32 @@ final class ScheduleTickerBlocks
     }
 
     /**
-     * These ticker types have no type-specific settings. TekstTV renders its
-     * shared date and weekday scheduling controls after this callback.
+     * Render the prefix field. An empty prefix falls back to the type's default,
+     * shown as the placeholder. TekstTV renders its shared date and weekday
+     * scheduling controls after this callback.
      *
-     * @param int|string           $index  Ticker row index.
-     * @param array<string, mixed> $data   Saved ticker data.
-     * @param string               $prefix Form field prefix.
+     * @param int|string           $index       Ticker row index.
+     * @param array<string, mixed> $data        Saved ticker data.
+     * @param string               $prefix      Form field prefix.
+     * @param string               $placeholder Default message prefix.
      */
-    public function render_fields(int|string $index, array $data, string $prefix): void
+    public function render_fields(int|string $index, array $data, string $prefix, string $placeholder = ''): void
     {
+        $name = sprintf('%s[%s][prefix]', $prefix, $index);
+        ?>
+        <label>
+            <?php echo esc_html('Voorvoegsel'); ?>
+            <input
+                type="text"
+                class="regular-text"
+                name="<?php echo esc_attr($name); ?>"
+                value="<?php echo esc_attr((string) ($data['prefix'] ?? '')); ?>"
+                placeholder="<?php echo esc_attr($placeholder); ?>"
+                autocomplete="off"
+                data-summary
+            />
+        </label>
+        <?php
     }
 
     /**
@@ -106,7 +123,8 @@ final class ScheduleTickerBlocks
      */
     public function save(array $raw): array
     {
-        return [];
+        $prefix = sanitize_text_field($raw['prefix'] ?? '');
+        return $prefix === '' ? [] : ['prefix' => $prefix];
     }
 
     /**
@@ -118,13 +136,13 @@ final class ScheduleTickerBlocks
      */
     public function build_current_fm(array $data, string $channel): array
     {
-        return $this->with_schedule(function (Schedule $schedule): array {
+        return $this->with_schedule(function (Schedule $schedule) use ($data): array {
             $broadcast = $schedule->get_current_radio_broadcast();
             if (!is_object($broadcast) || !is_callable([$broadcast, 'getName'])) {
                 return [];
             }
 
-            $message = $this->message('Nu op FM: ', $broadcast->getName());
+            $message = $this->message($this->prefix($data, 'Nu op FM:'), $broadcast->getName());
             return $message === null ? [] : [$message];
         });
     }
@@ -138,13 +156,13 @@ final class ScheduleTickerBlocks
      */
     public function build_next_fm(array $data, string $channel): array
     {
-        return $this->with_schedule(function (Schedule $schedule): array {
+        return $this->with_schedule(function (Schedule $schedule) use ($data): array {
             $broadcast = $schedule->get_next_radio_broadcast();
             if (!is_object($broadcast) || !is_callable([$broadcast, 'getName'])) {
                 return [];
             }
 
-            $message = $this->message('Straks op FM: ', $broadcast->getName());
+            $message = $this->message($this->prefix($data, 'Straks op FM:'), $broadcast->getName());
             return $message === null ? [] : [$message];
         });
     }
@@ -159,7 +177,7 @@ final class ScheduleTickerBlocks
     public function build_today_tv(array $data, string $channel): array
     {
         return $this->with_schedule(
-            fn (Schedule $schedule): array => $this->television_messages('Vandaag op TV: ', $schedule->get_today())
+            fn (Schedule $schedule): array => $this->television_messages($this->prefix($data, 'Vandaag op TV:'), $schedule->get_today())
         );
     }
 
@@ -173,7 +191,7 @@ final class ScheduleTickerBlocks
     public function build_tomorrow_tv(array $data, string $channel): array
     {
         return $this->with_schedule(
-            fn (Schedule $schedule): array => $this->television_messages('Morgen op TV: ', $schedule->get_tomorrow())
+            fn (Schedule $schedule): array => $this->television_messages($this->prefix($data, 'Morgen op TV:'), $schedule->get_tomorrow())
         );
     }
 
@@ -263,7 +281,19 @@ final class ScheduleTickerBlocks
         }
 
         $name = trim((string) $name);
-        return $name === '' ? null : ['message' => $prefix . $name];
+        return $name === '' ? null : ['message' => $prefix . ' ' . $name];
+    }
+
+    /**
+     * Return the saved message prefix, or the type's default.
+     *
+     * @param array<string, mixed> $data    Saved ticker data.
+     * @param string               $default Default message prefix.
+     */
+    private function prefix(array $data, string $default): string
+    {
+        $prefix = trim((string) ($data['prefix'] ?? ''));
+        return $prefix === '' ? $default : $prefix;
     }
 
     /**
@@ -283,7 +313,7 @@ final class ScheduleTickerBlocks
             'icon' => $icon,
             'color' => $color,
             'context' => 'ticker',
-            'render' => [$this, 'render_fields'],
+            'render' => fn (int|string $index, array $data, string $prefix) => $this->render_fields($index, $data, $prefix, $label . ':'),
             'save' => [$this, 'save'],
             'build' => $build,
         ]);

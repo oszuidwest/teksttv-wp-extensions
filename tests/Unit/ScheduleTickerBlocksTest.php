@@ -6,6 +6,7 @@ namespace ZuidWest\TekstTVExtensions\Tests\Unit;
 
 use Brain\Monkey;
 use Brain\Monkey\Actions;
+use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use TekstTV\BlockRegistry;
@@ -122,17 +123,24 @@ final class ScheduleTickerBlocksTest extends TestCase
         $this->assertSame(1, $calls);
     }
 
-    public function test_registry_save_and_render_callbacks_follow_the_upstream_contract(): void
+    public function test_saved_prefix_replaces_the_default_prefix(): void
     {
-        $blocks = new ScheduleTickerBlocks(fn (): Schedule => $this->empty_schedule());
-        $blocks->register();
+        Functions\when('sanitize_text_field')->alias('trim');
+        Functions\stubEscapeFunctions();
+        $schedule = $this->schedule(current: $this->broadcast('Morning Show'));
+        (new ScheduleTickerBlocks(static fn (): Schedule => $schedule))->register();
         $type = BlockRegistry::$types['streekomroep_ticker_current_fm'];
 
-        $this->assertSame([], ($type['save'])(['ignored' => 'value']));
+        $this->assertSame([], ($type['save'])(['prefix' => ' ', 'ignored' => 'value']));
+        $data = ($type['save'])(['prefix' => ' Nu op Radio Rucphen: ']);
+        $this->assertSame([['message' => 'Nu op Radio Rucphen: Morning Show']], ($type['build'])($data, 'tv1'));
 
         ob_start();
-        ($type['render'])(0, [], 'teksttv_ticker');
-        $this->assertSame('', ob_get_clean());
+        ($type['render'])(3, $data, 'teksttv_ticker');
+        $html = (string) ob_get_clean();
+        $this->assertStringContainsString('name="teksttv_ticker[3][prefix]"', $html);
+        $this->assertStringContainsString('value="Nu op Radio Rucphen:"', $html);
+        $this->assertStringContainsString('placeholder="Nu op FM:"', $html);
     }
 
     public function test_reports_schedule_errors_and_returns_no_messages(): void
