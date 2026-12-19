@@ -96,12 +96,12 @@ final class ScheduleTickerBlocks
      * @param string               $prefix      Form field prefix.
      * @param string               $placeholder Default message prefix.
      */
-    public function render_fields(int|string $index, array $data, string $prefix, string $placeholder = ''): void
+    public function render_fields(int|string $index, array $data, string $prefix, string $placeholder): void
     {
         $name = sprintf('%s[%s][prefix]', $prefix, $index);
         ?>
         <label>
-            <?php echo esc_html('Voorvoegsel'); ?>
+            Voorvoegsel
             <input
                 type="text"
                 class="regular-text"
@@ -130,19 +130,18 @@ final class ScheduleTickerBlocks
     /**
      * Build the current FM programme message.
      *
-     * @param array<string, mixed> $data    Saved ticker data.
-     * @param string               $channel TekstTV channel identifier.
+     * @param string $prefix Message prefix.
      * @return list<array{message: string}>
      */
-    public function build_current_fm(array $data, string $channel): array
+    public function build_current_fm(string $prefix): array
     {
-        return $this->with_schedule(function (Schedule $schedule) use ($data): array {
+        return $this->with_schedule(function (Schedule $schedule) use ($prefix): array {
             $broadcast = $schedule->get_current_radio_broadcast();
             if (!is_object($broadcast) || !is_callable([$broadcast, 'getName'])) {
                 return [];
             }
 
-            $message = $this->message($this->prefix($data, 'Nu op FM:'), $broadcast->getName());
+            $message = $this->message($prefix, $broadcast->getName());
             return $message === null ? [] : [$message];
         });
     }
@@ -150,19 +149,18 @@ final class ScheduleTickerBlocks
     /**
      * Build the next FM programme message.
      *
-     * @param array<string, mixed> $data    Saved ticker data.
-     * @param string               $channel TekstTV channel identifier.
+     * @param string $prefix Message prefix.
      * @return list<array{message: string}>
      */
-    public function build_next_fm(array $data, string $channel): array
+    public function build_next_fm(string $prefix): array
     {
-        return $this->with_schedule(function (Schedule $schedule) use ($data): array {
+        return $this->with_schedule(function (Schedule $schedule) use ($prefix): array {
             $broadcast = $schedule->get_next_radio_broadcast();
             if (!is_object($broadcast) || !is_callable([$broadcast, 'getName'])) {
                 return [];
             }
 
-            $message = $this->message($this->prefix($data, 'Straks op FM:'), $broadcast->getName());
+            $message = $this->message($prefix, $broadcast->getName());
             return $message === null ? [] : [$message];
         });
     }
@@ -170,28 +168,26 @@ final class ScheduleTickerBlocks
     /**
      * Build today's television programme messages.
      *
-     * @param array<string, mixed> $data    Saved ticker data.
-     * @param string               $channel TekstTV channel identifier.
+     * @param string $prefix Message prefix.
      * @return list<array{message: string}>
      */
-    public function build_today_tv(array $data, string $channel): array
+    public function build_today_tv(string $prefix): array
     {
         return $this->with_schedule(
-            fn (Schedule $schedule): array => $this->television_messages($this->prefix($data, 'Vandaag op TV:'), $schedule->get_today())
+            fn (Schedule $schedule): array => $this->television_messages($prefix, $schedule->get_today())
         );
     }
 
     /**
      * Build tomorrow's television programme messages.
      *
-     * @param array<string, mixed> $data    Saved ticker data.
-     * @param string               $channel TekstTV channel identifier.
+     * @param string $prefix Message prefix.
      * @return list<array{message: string}>
      */
-    public function build_tomorrow_tv(array $data, string $channel): array
+    public function build_tomorrow_tv(string $prefix): array
     {
         return $this->with_schedule(
-            fn (Schedule $schedule): array => $this->television_messages($this->prefix($data, 'Morgen op TV:'), $schedule->get_tomorrow())
+            fn (Schedule $schedule): array => $this->television_messages($prefix, $schedule->get_tomorrow())
         );
     }
 
@@ -285,37 +281,26 @@ final class ScheduleTickerBlocks
     }
 
     /**
-     * Return the saved message prefix, or the type's default.
-     *
-     * @param array<string, mixed> $data    Saved ticker data.
-     * @param string               $default Default message prefix.
-     */
-    private function prefix(array $data, string $default): string
-    {
-        $prefix = trim((string) ($data['prefix'] ?? ''));
-        return $prefix === '' ? $default : $prefix;
-    }
-
-    /**
      * Register one ticker type with the upstream registry.
      *
      * @param string   $slug  Unique ticker type slug.
      * @param string   $label Administrator-facing label.
      * @param string   $icon  Dashicon name.
      * @param string   $color Icon background colour.
-     * @param callable $build Message builder.
-     * @phpstan-param callable(array<string, mixed>, string): list<array{message: string}> $build
+     * @param callable $build Message builder, given the saved prefix or "<label>:".
+     * @phpstan-param callable(string): list<array{message: string}> $build
      */
     private function register_type(string $slug, string $label, string $icon, string $color, callable $build): void
     {
+        $default = $label . ':';
         BlockRegistry::register($slug, [
             'label' => $label,
             'icon' => $icon,
             'color' => $color,
             'context' => 'ticker',
-            'render' => fn (int|string $index, array $data, string $prefix) => $this->render_fields($index, $data, $prefix, $label . ':'),
+            'render' => fn (int|string $index, array $data, string $prefix) => $this->render_fields($index, $data, $prefix, $default),
             'save' => [$this, 'save'],
-            'build' => $build,
+            'build' => fn (array $data): array => $build($data['prefix'] ?? $default),
         ]);
     }
 

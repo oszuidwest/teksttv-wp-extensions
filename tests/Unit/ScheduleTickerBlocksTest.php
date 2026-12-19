@@ -99,10 +99,10 @@ final class ScheduleTickerBlocksTest extends TestCase
             return $schedule;
         });
 
-        $blocks->build_current_fm([], 'tv1');
-        $blocks->build_next_fm([], 'tv1');
-        $blocks->build_today_tv([], 'tv1');
-        $blocks->build_tomorrow_tv([], 'tv1');
+        $blocks->build_current_fm('X:');
+        $blocks->build_next_fm('X:');
+        $blocks->build_today_tv('X:');
+        $blocks->build_tomorrow_tv('X:');
 
         $this->assertSame(1, $calls);
     }
@@ -118,8 +118,8 @@ final class ScheduleTickerBlocksTest extends TestCase
             throw new RuntimeException('Schedule unavailable');
         });
 
-        $this->assertSame([], $blocks->build_current_fm([], 'tv1'));
-        $this->assertSame([], $blocks->build_next_fm([], 'tv1'));
+        $this->assertSame([], $blocks->build_current_fm('X:'));
+        $this->assertSame([], $blocks->build_next_fm('X:'));
         $this->assertSame(1, $calls);
     }
 
@@ -131,7 +131,7 @@ final class ScheduleTickerBlocksTest extends TestCase
         (new ScheduleTickerBlocks(static fn (): Schedule => $schedule))->register();
         $type = BlockRegistry::$types['streekomroep_ticker_current_fm'];
 
-        $this->assertSame([], ($type['save'])(['prefix' => ' ', 'ignored' => 'value']));
+        $this->assertSame([], ($type['save'])(['prefix' => ' ']));
         $data = ($type['save'])(['prefix' => ' Nu op Radio Rucphen: ']);
         $this->assertSame([['message' => 'Nu op Radio Rucphen: Morning Show']], ($type['build'])($data, 'tv1'));
 
@@ -172,7 +172,7 @@ final class ScheduleTickerBlocksTest extends TestCase
 
         $blocks = new ScheduleTickerBlocks(static fn (): Schedule => $schedule);
 
-        $this->assertSame([], $blocks->build_current_fm([], 'tv1'));
+        $this->assertSame([], $blocks->build_current_fm('X:'));
     }
 
     public function test_ignores_malformed_television_schedule_data(): void
@@ -192,8 +192,8 @@ final class ScheduleTickerBlocksTest extends TestCase
         );
         $blocks = new ScheduleTickerBlocks(static fn (): Schedule => $schedule);
 
-        $this->assertSame([], $blocks->build_today_tv([], 'tv1'));
-        $this->assertSame([['message' => 'Morgen op TV: Documentary']], $blocks->build_tomorrow_tv([], 'tv1'));
+        $this->assertSame([], $blocks->build_today_tv('X:'));
+        $this->assertSame([['message' => 'X: Documentary']], $blocks->build_tomorrow_tv('X:'));
     }
 
     private function build_registered(string $slug): array
