@@ -2,4 +2,3 @@
 /.phpunit.cache/
 /.phpstan-cache/
 /coverage.xml
-/dist/

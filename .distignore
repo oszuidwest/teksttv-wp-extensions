@@ -1,0 +1,5 @@
+# Development files the shared release workflow does not exclude itself.
+/phpunit.xml
+/scripts/
+/tests/
+/vendor/
