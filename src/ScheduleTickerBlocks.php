@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace ZuidWest\TekstTVExtensions;
 
 use Closure;
+use TekstTV\AdminPage;
 use TekstTV\BlockRegistry;
+use TekstTV\Helpers;
 use Throwable;
 
 /**
@@ -98,21 +100,16 @@ final class ScheduleTickerBlocks
      */
     public function render_fields(int|string $index, array $data, string $prefix, string $placeholder): void
     {
-        $name = sprintf('%s[%s][prefix]', $prefix, $index);
+        AdminPage::render_block_section_start('Inhoud', 'Leeg laten gebruikt het standaardvoorvoegsel.', 'content');
         ?>
-        <label>
-            Voorvoegsel
-            <input
-                type="text"
-                class="regular-text"
-                name="<?php echo esc_attr($name); ?>"
-                value="<?php echo esc_attr((string) ($data['prefix'] ?? '')); ?>"
-                placeholder="<?php echo esc_attr($placeholder); ?>"
-                autocomplete="off"
-                data-summary
-            />
-        </label>
+        <div class="teksttv-field-grid teksttv-field-grid--paired">
+            <div class="teksttv-field">
+                <label <?php Helpers::field_for($prefix, $index, 'prefix'); ?>>Voorvoegsel</label>
+                <input type="text" <?php Helpers::field_attrs($prefix, $index, 'prefix'); ?> value="<?php echo esc_attr((string) ($data['prefix'] ?? '')); ?>" class="regular-text" placeholder="<?php echo esc_attr($placeholder); ?>" autocomplete="off" data-summary />
+            </div>
+        </div>
         <?php
+        AdminPage::render_block_section_end();
     }
 
     /**

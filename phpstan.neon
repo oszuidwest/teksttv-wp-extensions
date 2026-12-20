@@ -5,8 +5,9 @@ parameters:
         - teksttv-wp-extensions.php
         - src/
     bootstrapFiles:
+        - tests/stubs/AdminPage.php
         - tests/stubs/BlockRegistry.php
-    scanFiles:
-        - stubs/streekomroep.stub
+        - tests/stubs/BroadcastSchedule.php
+        - tests/stubs/Helpers.php
     scanDirectories:
         - vendor/php-stubs/
