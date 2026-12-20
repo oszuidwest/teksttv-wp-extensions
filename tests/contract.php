@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+use Brain\Monkey;
+use Brain\Monkey\Functions;
 use TekstTV\BlockRegistry;
 use ZuidWest\TekstTVExtensions\Schedule;
 use ZuidWest\TekstTVExtensions\ScheduleTickerBlocks;
@@ -29,43 +31,17 @@ function teksttv_wp_extensions_contract_assert(bool $condition, string $message)
     }
 }
 
-if (!function_exists('wp_parse_args')) {
-    /**
-     * Minimal WordPress-compatible argument merge for BlockRegistry.
-     *
-     * @param array<string, mixed> $args     Supplied values.
-     * @param array<string, mixed> $defaults Default values.
-     * @return array<string, mixed>
-     */
-    function wp_parse_args(array $args, array $defaults = []): array
-    {
-        return array_merge($defaults, $args);
-    }
-}
-
-if (!function_exists('sanitize_text_field')) {
-    /**
-     * Minimal sanitizer stub for the contract process.
-     *
-     * @param mixed $value Submitted value.
-     */
-    function sanitize_text_field(mixed $value): string
-    {
-        return trim((string) $value);
-    }
-}
-
-if (!function_exists('do_action')) {
-    /**
-     * Minimal action stub for the contract process.
-     */
-    function do_action(): void
-    {
-    }
-}
+require_once $root . '/vendor/autoload.php';
+Monkey\setUp();
+Functions\stubEscapeFunctions();
+Functions\when('sanitize_html_class')->returnArg();
+Functions\when('sanitize_text_field')->alias('trim');
+Functions\when('wp_parse_args')->alias(static fn (array $args, array $defaults): array => array_merge($defaults, $args));
 
 $upstream_files = [
+    $teksttv_path . '/src/AdminPage.php',
     $teksttv_path . '/src/BlockRegistry.php',
+    $teksttv_path . '/src/Helpers.php',
     $streekomroep_path . '/src/BroadcastSchedule.php',
 ];
 foreach ($upstream_files as $upstream_file) {
@@ -142,6 +118,13 @@ teksttv_wp_extensions_contract_assert(
         ['message' => 'Vandaag op TV: News'],
     ],
     'the television ticker output no longer matches the real registry contract'
+);
+
+ob_start();
+BlockRegistry::render('streekomroep_ticker_current_fm', 3, [], 'teksttv_ticker');
+teksttv_wp_extensions_contract_assert(
+    str_contains((string) ob_get_clean(), '<label for="teksttv-ticker-3-prefix">Voorvoegsel</label>'),
+    'the prefix field no longer renders through the TekstTV section and field helpers'
 );
 
 fwrite(STDOUT, "Upstream contract verified.\n");
