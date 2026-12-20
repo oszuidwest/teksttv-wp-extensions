@@ -44,5 +44,3 @@ To create a release, update the version in `teksttv-wp-extensions.php`, then run
 ## Error handling
 
 If a schedule cannot be loaded, the affected ticker type returns no messages. Use the `teksttv_wp_extensions_schedule_error` hook to log these errors.
-
-TekstTV owns the ticker configuration. Do not edit a channel that uses these types while this plugin is inactive, as TekstTV may remove rows it does not recognise.

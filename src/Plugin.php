@@ -56,14 +56,9 @@ final class Plugin
             return;
         }
 
-        printf(
-            '<div class="notice notice-warning"><p>%s</p></div>',
-            esc_html(
-                sprintf(
-                    'TekstTV Streekomroep Extensions is inactief. Ontbrekende afhankelijkheden: %s.',
-                    implode(', ', $missing)
-                )
-            )
+        wp_admin_notice(
+            esc_html(sprintf('TekstTV Streekomroep Extensions is inactief. Ontbrekende afhankelijkheden: %s.', implode(', ', $missing))),
+            ['type' => 'warning']
         );
     }
 }

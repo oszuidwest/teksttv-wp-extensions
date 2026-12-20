@@ -15,8 +15,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  php:
-    name: PHP ${{ matrix.php }}
+  lint:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: oszuidwest/.github-templates/.github/workflows/wp-ci.yml@v3
+    with:
+      phpstan-memory-limit: 1G
+      plugin-check-exclude-files: scripts/check-coverage.php
+      plugin-check-exclude-directories: |
+        .phpstan-cache
+        tests
+
+  coverage:
+    name: PHPUnit ${{ matrix.php }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -29,98 +41,6 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ matrix.php }}
-          coverage: none
-          tools: composer:v2
-
-      - name: Validate PHP syntax
-        run: >-
-          find . -path './vendor' -prune -o -path './upstream' -prune -o
-          -name '*.php' -type f -print0 | xargs -0 -n1 php --syntax-check
-
-      - name: Validate Composer metadata
-        run: composer validate --strict --no-check-publish
-
-      - name: Install dependencies
-        run: composer install --no-progress --prefer-dist --no-interaction --optimize-autoloader
-
-      - name: Audit Composer dependencies
-        run: composer security
-
-      - name: PHP_CodeSniffer
-        run: composer lint
-
-      - name: PHPStan
-        run: composer stan
-
-      - name: PHPUnit
-        run: composer test -- --no-coverage
-
-      - name: Check out the TekstTV dependency
-        if: matrix.php == '8.4'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: oszuidwest/teksttv-wp-plugin
-          path: upstream/teksttv
-
-      - name: Install the TekstTV runtime dependencies
-        if: matrix.php == '8.4'
-        run: >-
-          composer install --working-dir=upstream/teksttv --no-dev --no-progress
-          --prefer-dist --no-interaction --optimize-autoloader
-
-      - name: Configure the Plugin Check environment
-        if: matrix.php == '8.4'
-        run: |
-          cat > .wp-env.json <<'JSON'
-          {
-            "core": null,
-            "phpVersion": "8.4",
-            "port": 8880,
-            "testsEnvironment": false,
-            "mappings": {
-              "wp-content/plugins/teksttv-wp-extensions": ".",
-              "wp-content/plugins/teksttv": "./upstream/teksttv"
-            }
-          }
-          JSON
-
-      - name: Set up Node for Plugin Check
-        if: matrix.php == '8.4'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6.0.0
-        with:
-          node-version: '24'
-
-      - name: Install Plugin Check tooling
-        if: matrix.php == '8.4'
-        run: npm install --global @wordpress/env@11.10.0
-
-      - name: WordPress Plugin Check
-        if: matrix.php == '8.4'
-        run: |
-          wp-env start --update
-          wp-env run cli wp plugin install plugin-check --activate
-          wp-env run cli wp plugin activate teksttv
-          wp-env run cli wp plugin activate teksttv-wp-extensions
-          wp-env run cli wp plugin check teksttv-wp-extensions \
-            --slug=teksttv-wp-extensions \
-            --exclude-files=scripts/check-coverage.php \
-            --exclude-directories=.phpstan-cache,stubs,tests,upstream,vendor \
-            --exclude-checks=file_type,i18n_usage,plugin_readme,plugin_updater
-
-      - name: Stop the Plugin Check environment
-        if: ${{ always() && matrix.php == '8.4' }}
-        run: wp-env stop
-
-  coverage:
-    name: Coverage
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
-        with:
-          php-version: '8.4'
           coverage: xdebug
           tools: composer:v2
 
@@ -132,7 +52,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.0
         with:
-          name: php-coverage
+          name: php-coverage-${{ matrix.php }}
           path: coverage.xml
           retention-days: 14
           if-no-files-found: error
