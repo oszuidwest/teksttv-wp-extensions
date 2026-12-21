@@ -8,6 +8,8 @@
     displayDetailsOnTestsThatTriggerWarnings="true"
     failOnWarning="true"
     failOnRisky="true"
+    failOnDirectDeprecation="true"
+    failOnSelfDeprecation="true"
     beStrictAboutOutputDuringTests="true"
 >
     <testsuites>
