@@ -31,26 +31,16 @@ function teksttv_wp_extensions_contract_assert(bool $condition, string $message)
     }
 }
 
-require_once $root . '/vendor/autoload.php';
+// Autoload upstream classes the way both projects do, so a new upstream class needs no change here.
+$loader = require $root . '/vendor/autoload.php';
+$loader->addPsr4('TekstTV\\', $teksttv_path . '/src');
+$loader->addPsr4('Streekomroep\\', $streekomroep_path . '/src');
+
 Monkey\setUp();
 Functions\stubEscapeFunctions();
 Functions\when('sanitize_html_class')->returnArg();
 Functions\when('sanitize_text_field')->alias('trim');
 Functions\when('wp_parse_args')->alias(static fn (array $args, array $defaults): array => array_merge($defaults, $args));
-
-$upstream_files = [
-    $teksttv_path . '/src/AdminPage.php',
-    $teksttv_path . '/src/BlockRegistry.php',
-    $teksttv_path . '/src/Helpers.php',
-    $streekomroep_path . '/src/BroadcastSchedule.php',
-];
-foreach ($upstream_files as $upstream_file) {
-    teksttv_wp_extensions_contract_assert(
-        is_readable($upstream_file),
-        'required upstream file is missing: ' . $upstream_file
-    );
-    require_once $upstream_file;
-}
 
 foreach (['getCurrentRadioBroadcast', 'getNextRadioBroadcast', 'getToday', 'getTomorrow'] as $method) {
     teksttv_wp_extensions_contract_assert(
@@ -58,9 +48,6 @@ foreach (['getCurrentRadioBroadcast', 'getNextRadioBroadcast', 'getToday', 'getT
         'Streekomroep\\BroadcastSchedule::' . $method . '() is unavailable'
     );
 }
-
-require_once $root . '/src/Schedule.php';
-require_once $root . '/src/ScheduleTickerBlocks.php';
 
 $schedule = new class () implements Schedule {
     public function get_current_radio_broadcast(): object
